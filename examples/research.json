@@ -1,0 +1,21 @@
+{
+	"about": "Two chats look at a question from two sides, a third writes one answer",
+	"start": "look",
+	"roles": {
+		"searcher": {
+			"about": "finds facts and where they come from",
+			"instructions": "Give a source for each fact, and say what you could not confirm.",
+			"tools": ["read", "web"]
+		},
+		"writer": {
+			"about": "writes one short answer from what others found",
+			"tools": []
+		}
+	},
+	"steps": {
+		"look": {"all": ["for", "against"], "next": "write"},
+		"for": {"role": "searcher", "task": "Find what answers this question:\n{{input}}"},
+		"against": {"role": "searcher", "task": "Find what speaks against the usual answer to this question, its limits and its exceptions:\n{{input}}"},
+		"write": {"role": "writer", "task": "The question:\n{{input}}\nWhat was found:\n{{look}}\nWrite one answer, with sources and with what stays open."}
+	}
+}

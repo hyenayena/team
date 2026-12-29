@@ -1,0 +1,28 @@
+{
+	"name": "team",
+	"version": "0.1.1",
+	"category": "integration",
+	"description": "Models that work as a team: roles, steps, checks and limits you describe yourself, on several levels",
+	"deviations": {
+		"folders": "examples/ holds ready workflows the user copies and changes"
+	},
+	"runtime": "node",
+	"entry": "src/index.ts",
+	"host": "^0.11.7",
+	"skills": ["skills/team/SKILL.md", "skills/workflow/SKILL.md"],
+	"dependencies": {
+		"core": {
+			"source": "core",
+			"version": "^0.23.35"
+		},
+		"chat": {
+			"source": "chat",
+			"version": "^0.7.67"
+		},
+		"monitor": {
+			"source": "monitor",
+			"version": "^0.1.7",
+			"optional": true
+		}
+	}
+}

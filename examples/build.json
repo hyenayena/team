@@ -1,0 +1,34 @@
+{
+	"about": "A plan you approve, the change in a worktree, a review by another chat",
+	"start": "plan",
+	"roles": {
+		"planner": {
+			"about": "reads the code and writes a short plan",
+			"instructions": "Read before you plan. Name the files to change, the order, and how to tell that it works. Change nothing.",
+			"tools": ["read"]
+		},
+		"coder": {
+			"about": "changes code and runs its tests",
+			"instructions": "Follow the plan. Run the tests that cover what you changed, and commit on the branch you are on.",
+			"tools": ["read", "write", "bash"]
+		},
+		"reviewer": {
+			"about": "looks for mistakes in a change",
+			"instructions": "Look for what is wrong or missing, not for taste. Say where each problem is.",
+			"tools": ["read", "bash"]
+		}
+	},
+	"checks": {
+		"review": {"role": "reviewer", "ask": "Does the last commit of this branch do what was asked, without breaking anything?"}
+	},
+	"steps": {
+		"plan": {"role": "planner", "task": "Write a plan for this request:\n{{input}}", "project": true, "next": "agree"},
+		"agree": {
+			"ask": "The plan:\n{{plan}}\nAnswer \"go\" to start, or say what to change.",
+			"next": [{"when": "done", "has": "go", "to": "code"}, {"when": "any", "to": "replan"}]
+		},
+		"replan": {"role": "planner", "task": "Write the plan for this request again:\n{{input}}\nThe last plan:\n{{plan}}\nWhat the user wants different:\n{{agree}}", "project": true, "next": "code"},
+		"code": {"role": "coder", "task": "The request:\n{{input}}\nThe plan:\n{{plan}}\nChanges to the plan, if any:\n{{replan}}", "project": true, "checks": ["review"], "next": "end"}
+	},
+	"limits": {"retries": 2}
+}
