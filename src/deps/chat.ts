@@ -1,0 +1,17 @@
+export {
+	bindToChat,
+	chatProvider,
+	chatProviders,
+	formatFollowUp,
+	isToolName,
+	meetScopes,
+	MODEL_TOOLS,
+	scopeCovers,
+	workFrom,
+	type ToolScope,
+	type WorkFolder,
+	type WorkItem,
+	type WorkPlace,
+	type WorkReport,
+	type WorkRequest,
+} from '../../../chat/src/public.js';

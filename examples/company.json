@@ -1,0 +1,22 @@
+{
+	"about": "A lead splits the work and gives parts of it to others, who may split theirs",
+	"start": "work",
+	"roles": {
+		"lead": {
+			"about": "splits the work, gives out the parts and puts the results together",
+			"instructions": "Do not do the parts yourself. Decide what you can decide; ask only for what is the user's to decide.",
+			"tools": ["read"],
+			"gives": ["head", "coder", "helper"]
+		},
+		"head": {
+			"about": "leads one large part of the work",
+			"instructions": "You answer for your part. Report upwards in a few lines.",
+			"tools": ["read", "write", "bash"],
+			"gives": ["coder", "helper"]
+		},
+		"coder": {"about": "changes code and runs its tests", "tools": ["read", "write", "bash"]},
+		"helper": {"about": "small jobs on text: sums up, sorts, rewrites", "tools": []}
+	},
+	"steps": {"work": {"role": "lead", "task": "{{input}}", "project": true}},
+	"limits": {"depth": 3}
+}

@@ -1,0 +1,8 @@
+# What the team module keeps: the workflows and limits are the user's; the records of runs hold what the models wrote.
+# Only the user edits this file.
+[deny read]
+@**
+
+[deny export]
+@runs/**
+@drafts/**
