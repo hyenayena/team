@@ -16,6 +16,19 @@ export function dryRun(workflow: Workflow, user: Limits, known: readonly Known[]
 		else if (r.fits[0]!.missing.length > 0) problems.push(`${role} would work without ${r.fits[0]!.missing.map(m => m.tool).join(', ')}`);
 		return fitLines(role, r).map(l => `    ${l}`);
 	};
+	const byChat = workflow.gives ?? [];
+	if (byChat.length > 0) lines.push(`Your chat may give work to ${byChat.join(', ')} (team lead)`);
+	const told = new Set<string>();
+	const roleTree = (role: string): void => {
+		if (told.has(role)) return;
+		told.add(role);
+		lines.push(...who(role));
+		for (const g of own(workflow.roles, role)?.gives ?? []) {
+			lines.push(`    ${role} may give work to ${g}`);
+			roleTree(g);
+		}
+	};
+	byChat.forEach(roleTree);
 	const seen = new Set<string>();
 	const visit = (name: string, deep: string): void => {
 		const step = own(workflow.steps, name);
@@ -37,8 +50,9 @@ export function dryRun(workflow: Workflow, user: Limits, known: readonly Known[]
 		if (Array.isArray(step.next)) step.next.forEach(r => visit(r.to, deep));
 		else if (step.next !== undefined) visit(step.next, deep);
 	};
-	visit(workflow.start, '');
+	if (workflow.start !== undefined) visit(workflow.start, '');
 	const {depth, live, minutes, steps, tokens} = limits;
-	lines.push(`Limits: ${depth} levels, ${live} chats at once, ${minutes} minutes, ${steps} steps, ${tokens === undefined ? 'no limit of tokens' : `${tokens} tokens`}`);
+	const set = [[depth, 'levels'], [live, 'chats at once'], [minutes, 'minutes'], [tokens, 'tokens'], ...(workflow.start === undefined ? [] : [[steps, 'steps']])].flatMap(([n, what]) => (n === undefined ? [] : [`${n} ${what}`]));
+	lines.push(`Limits: ${set.join(', ') || 'none'}`);
 	return {lines, problems: [...new Set(problems)]};
 }

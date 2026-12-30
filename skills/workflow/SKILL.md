@@ -20,8 +20,10 @@ The parts:
 
 - `models`: a name for each model: `{"provider": "<id from team models>", "model": "<name>"}`. `model` may be left out.
 - `roles`: `about` (others choose by it), `instructions`, `use` (names from `models`, tried in this order; left out: any model
-  that can), `tools`, `gives` (roles it may give work to: it leads), `tokens` (about how many one piece of work may take).
+  that can), `tools`, `gives` (roles it may give work to: it leads),
+  `agents` (agents of its provider it may call; left out: none), `guide` (one more file of `team guides`), `tokens` (about how many one piece of work may take).
 - `tools`: `read`, `write`, `bash`, `web`, `yena` or `yena:<command>`. Only what the role needs: each one costs context.
+- `gives` of the workflow itself: roles the user's chat gives work to (`team lead`). Such a workflow needs no steps.
 - `steps`: exactly one of `role` with `task`, `run` (a script), `ask` (a question to the user), `all` (steps at once).
   `{{input}}` is the request, `{{step}}` the result of a step. `"project": true` works in the worktree of the run; `run` and
   scripts of checks need such a step before them.
