@@ -19,6 +19,7 @@ A workflow says which roles work, in which order, with which tools, and who chec
   their words: `team answer <r1.1> "<text>"`. Else settle it when the user has said it or a rule of the project does, and name
   that: `--by "<rule>"`; if nothing settles it, ask the user.
 - `team accept <s1>`: work you gave is good. `team answer <s1> "<remark>"`: it is not. `team journal`: who decided what.
+- `team stats [week] [--by model]`: how the work of each role went with each model. Use it when the user asks which model suits a role or what a team costs. Few pieces prove nothing, and only the user changes a workflow's models.
 - `team read <r1>`: what each step and chat did; `team read <r1> <s1.2>`: all of one report. `team runs`, `team stop <r1>`,
   `team resume <r1>` (goes on from the step where it stopped).
 

@@ -53,6 +53,20 @@ after it.
 - `team journal` lists each answer, remark and acceptance: who, about what, on what ground.
 - A part a leader gives that writes gets a worktree that starts from the leader's branch; the leader merges it.
 
+## How the work went
+
+While it runs, the panel over the conversation shows it, and `team read r1` says for each piece where its time went and what its agents took. After it, `team stats [today|week|month|year] [--by role|model|workflow]` sums it up, without `--by` for each role with each model:
+
+| It says | It means |
+|---|---|
+| Good at once | Accepted and never sent back, of all that was accepted or failed. Stopped work judges nobody. A remark after the work was accepted counts too |
+| Tokens for each accepted piece | About, as for the limit `tokens`; those of failed and mended work are in it |
+| Average time | At work, waiting for its people, for an answer, for its turn |
+| By those who lead | The share of the tokens that went into leading |
+| Questions | How many were asked, and how many of them the user answered |
+
+That nobody made a remark does not prove that the work is right, and a few pieces do not compare models: below 5 it says so. Numbers and names are kept for 13 months in `<data>/stats`, no texts. Subchats that no team gave are only in `usage show --by work`.
+
 ## The result of a step
 
 Every chat ends its report with `Status: done`, `failed` or `needs`. A turn that ended with an error is `failed`; one without

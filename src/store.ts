@@ -2,11 +2,12 @@ import {mkdir, readdir, readFile, rm} from 'node:fs/promises';
 import path from 'node:path';
 import type {Logger} from '../../../src/api.js';
 import {writeFileAtomic} from './deps/host.js';
+import type {WorkTook} from './deps/chat.js';
 import {limitsProblems, withDefaults, type Limits} from './limits.js';
 import {isName, isRec, workflowProblems, type Outcome, type Workflow} from './workflow.js';
 
 export type StepRecord = {outcome: Outcome; text: string; times: number};
-export type WorkRecord = {name: string; role: string; title: string; model: string; status: string; tokens: number; text: string; /** By the user's chat, or by the checks of its run. */ accepted?: true};
+export type WorkRecord = {name: string; role: string; title: string; model: string; status: string; tokens: number; /** Itself, without the work it gave. */ took?: WorkTook; text: string; /** By the user's chat, or by the checks of its run. */ accepted?: true};
 /** What was decided below the user, by whom and on what ground. */
 export type JournalEntry = {at: number; kind: 'answer' | 'remark' | 'accepted'; by: string; work: string; role: string; question?: string; text: string; ground?: string};
 export type RunState = 'working' | 'waiting' | 'done' | 'failed' | 'stopped';

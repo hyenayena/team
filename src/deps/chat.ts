@@ -18,4 +18,5 @@ export {
 	type WorkPlace,
 	type WorkReport,
 	type WorkRequest,
+	type WorkTook,
 } from '../../../chat/src/public.js';

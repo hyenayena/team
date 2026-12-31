@@ -9,7 +9,7 @@ working is built in: any installed provider that can do a role's work may do it,
 | Commands | `team` |
 | Skills | [team](skills/team/SKILL.md), how an assistant runs a workflow; [workflow](skills/workflow/SKILL.md), how it makes one |
 | Depends on | `core`, `chat`; `monitor` for scripts (optional) |
-| Data | `<data>/workflows`, `history`, `guides`, `limits.json` (exported); `drafts`, `runs` (not exported) |
+| Data | `<data>/workflows`, `history`, `guides`, `limits.json` (exported); `drafts`, `runs`, `stats` (not exported) |
 | Format | [docs/workflow.md](docs/workflow.md) |
 
 ## Your chat as the advisor
@@ -45,6 +45,7 @@ draft, tries it, and shows you the change before it saves.
 - A model at your limit of the day (`usage limit`) or signed out is passed over for the next one the workflow allows.
 - A question goes up one level at a time and stays where it can be decided; `team journal` shows who decided what, and why.
 - Chats stay for remarks until the work is accepted at the top, and then the whole branch closes.
+- `team stats` compares the models of each role: how often work was good at once, its tokens, and where its time went.
 - With a sign-in that takes only what you write (the Grok login), yena asks you before work goes back to that chat, and the
   chat cannot lead. With an API key it can do both.
 - Steps with `"project": true` share one git worktree; those at once that write, and parts a leader gives, get their own. yena

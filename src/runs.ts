@@ -1,10 +1,11 @@
 import type {Logger} from '../../../src/api.js';
-import {formatFollowUp, scopeCovers, type ToolScope, type WorkFolder, type WorkItem, type WorkPlace, type WorkReport} from './deps/chat.js';
+import {formatFollowUp, scopeCovers, type ToolScope, type WorkFolder, type WorkItem, type WorkPlace, type WorkReport, type WorkTook} from './deps/chat.js';
 import type {RunScript} from './deps/monitor.js';
 import {fit, fitLines, modelName, type Fit, type Known} from './fit.js';
 import type {Guides} from './guides.js';
 import {limitsFor, type Limits} from './limits.js';
 import {briefFor, leadCommands, readResult, short, type Result, type RoleLine} from './report.js';
+import type {Stat, Stats} from './stats.js';
 import type {JournalEntry, RunRecord, Store, WorkRecord} from './store.js';
 import {fill, nextOf, own, takesNeeds, type Check, type Step, type Workflow} from './workflow.js';
 
@@ -38,7 +39,15 @@ type Work = {
 	next: Fit[];
 	item?: WorkItem;
 	/** What earlier models of the same work took. */
-	before: number;
+	before: WorkTook;
+	/** The numbers of its chat are in `before`: another model takes over. */
+	passed?: boolean;
+	/** For `team stats`: sent back after it reported, questions, and those the user answered. */
+	back: number;
+	asked: number;
+	toUser: number;
+	/** Its own work is good though it said `failed`: a check that said no, or its leader accepted it. */
+	fine?: boolean;
 	model: string;
 	folder?: WorkFolder;
 	/** Accepted or stopped. Accepted work takes remarks still, and works again then. */
@@ -89,6 +98,8 @@ export type RunsDeps = {
 	store: Store;
 	known: () => Known[];
 	guides: Pick<Guides, 'read'>;
+	/** Keeps how each piece of work went. */
+	stats: Pick<Stats, 'add'>;
 	/** What waits for the user changed. */
 	changed?: () => void;
 	scripts: () => Promise<RunScript | undefined>;
@@ -97,7 +108,16 @@ export type RunsDeps = {
 	watchMs?: number;
 };
 
-const spent = (w: Work): number => w.before + (w.item?.tokens ?? 0) + w.children.reduce((n, c) => n + spent(c), 0);
+const NOTHING: WorkTook = {tokens: 0, agentTokens: 0, ms: {work: 0, people: 0, answer: 0, queue: 0}};
+const plus = (a: WorkTook, b: WorkTook): WorkTook => ({
+	tokens: a.tokens + b.tokens,
+	agentTokens: a.agentTokens + b.agentTokens,
+	ms: {work: a.ms.work + b.ms.work, people: a.ms.people + b.ms.people, answer: a.ms.answer + b.ms.answer, queue: a.ms.queue + b.ms.queue},
+});
+/** What it took itself, without the work it gave. */
+const took = (w: Work): WorkTook => (w.item && !w.passed ? plus(w.before, w.item.took) : w.before);
+
+const spent = (w: Work): number => w.before.tokens + (w.passed ? 0 : (w.item?.tokens ?? 0)) + w.children.reduce((n, c) => n + spent(c), 0);
 
 const working = (run: Run): number => run.works.filter(w => !w.over && w.record.status === 'working').length;
 
@@ -134,7 +154,10 @@ export class Runs {
 	}
 
 	get live(): RunRecord[] {
-		return [...this.#runs.values()].map(r => r.record);
+		return [...this.#runs.values()].map(r => {
+			for (const w of r.works) if (!w.over) this.#took(w);
+			return r.record;
+		});
 	}
 
 	questions(id: string): {id: string; text: string}[] {
@@ -277,9 +300,16 @@ export class Runs {
 			if (!giver && work.question !== undefined && by === undefined && !place.asked) throw new Error('Say what settles it (--by "<rule>"), or ask the user first and pass on their answer');
 			if (work.stopped) throw new Error(`${to} was stopped; give the work anew`);
 			const asked = work.question;
+			const reported = work.record.status !== 'working';
 			const ground = by ?? (giver || !place.asked ? undefined : 'the user');
 			this.#send(work, `From ${giver ? (work.giver === giver ? 'who gave you the work' : `${giver.role}, who leads the work above you`) : 'the chat of the user'}:\n${text}`);
 			if (work.giver !== giver) work.asker = giver ?? 'advisor';
+			if (asked !== undefined) work.toUser += ground === 'the user' ? 1 : 0;
+			else if (reported) {
+				work.back++;
+				// It was counted as good; now it is not.
+				if (work.record.accepted) this.#stat(work);
+			}
 			this.#note(work.run, {kind: asked === undefined ? 'remark' : 'answer', by: giver ? `${giver.record.name} ${giver.role}` : 'advisor', work: to, role: work.role, ...(asked !== undefined && {question: asked}), text, ...(ground !== undefined && {ground})});
 			return `Sent to ${to}. Its report comes by itself.`;
 		}
@@ -290,6 +320,7 @@ export class Runs {
 		if (q.own && (by !== undefined || !place.asked)) throw new Error("The question is the user's: show it to them, and pass on their answer once they gave it");
 		if (by === undefined && !place.asked) throw new Error('Say what settles it (--by "<rule>"), or ask the user first and pass on their answer');
 		this.#note(run, {kind: 'answer', by: by === undefined ? 'user' : 'advisor', work: q.work?.record.name ?? run.record.at, role: q.work?.role ?? '', question: q.text, text, ...(by !== undefined && {ground: by})});
+		if (q.work && by === undefined) q.work.toUser++;
 		this.#answered(run, q, text);
 		return `Answered; ${run.record.id} goes on.`;
 	}
@@ -308,6 +339,7 @@ export class Runs {
 		if (asks) throw new Error(`${asks.record.name} waits for an answer: ${short(asks.question!, `team read ${work.run.record.id} ${asks.record.name}`)}`);
 		const note = {kind: 'accepted' as const, work: name, role: work.role, text: ''};
 		if (giver) {
+			work.fine = true;
 			this.#note(work.run, {...note, by: `${giver.record.name} ${giver.role}`});
 			return `Noted. ${name} stays for remarks until the work is accepted at the top.`;
 		}
@@ -367,6 +399,33 @@ export class Runs {
 		const cut = (t: string): string => (t.length > JOURNAL_TEXT ? `${t.slice(0, JOURNAL_TEXT)}…` : t);
 		run.record.journal = [...(run.record.journal ?? []), {at: this.#now(), ...e, text: cut(e.text), ...(e.question !== undefined && {question: cut(e.question)})}].slice(-JOURNAL_KEPT);
 		this.#save(run);
+	}
+
+	#took(w: Work): void {
+		w.record.tokens = spent(w);
+		w.record.took = took(w);
+	}
+
+	#stat(w: Work): void {
+		// It never came to work.
+		if (!w.item) return;
+		const {record} = w.run;
+		const outcome: Stat['outcome'] = w.record.accepted && (w.fine || w.record.status !== 'failed') ? 'accepted' : w.record.status === 'failed' || w.record.status === 'limit' ? 'failed' : w.record.status === 'done' ? 'left' : 'stopped';
+		this.#d.stats.add({
+			at: this.#now(),
+			started: record.startedAt,
+			run: record.id,
+			workflow: record.name,
+			work: w.record.name,
+			role: w.role,
+			model: w.model,
+			outcome,
+			back: w.back,
+			asked: w.asked,
+			toUser: w.toUser,
+			leads: w.children.length > 0,
+			...took(w),
+		});
 	}
 
 	#answered(run: Run, q: Question, text: string): void {
@@ -483,6 +542,7 @@ export class Runs {
 			const failed = await this.#check(run, step, result, work);
 			if (failed === undefined) return result;
 			if (tries >= run.limits.retries) return {outcome: 'failed', text: `${result.text}\n\nNot accepted after ${tries + 1} tries: ${failed}`};
+			work.back++;
 			this.#d.log.info('team work sent back', {run: run.record.id, step: name, tries: tries + 1});
 			// Some sign-ins take only what the user writes: then it is theirs to send it back.
 			const words = work.item?.followUps === false ? await this.#ask(run, `${name} was not accepted:\n${failed}\n\n${work.model} takes only your own words with its sign-in. What should it do?`, true) : undefined;
@@ -525,6 +585,7 @@ export class Runs {
 				r = await this.#result(run, checker, {});
 				// Its word was no: it did its own work well.
 				checker.item?.mark('done');
+				checker.fine = true;
 			} else {
 				const said = await this.#ask(run, `${check.ask}\n\n${result.text}\n\nAnswer "yes" to accept it, or say what has to change.`, true);
 				r = {outcome: YES.test(said) ? 'done' : 'failed', text: said};
@@ -575,7 +636,10 @@ export class Runs {
 			tools: [],
 			children: [],
 			next,
-			before: 0,
+			before: NOTHING,
+			back: 0,
+			asked: 0,
+			toUser: 0,
 			model: '',
 			over: false,
 			stopped: false,
@@ -640,6 +704,7 @@ export class Runs {
 			onReport: r => this.#report(work, r, o),
 		});
 		work.item = item;
+		delete work.passed;
 		work.record.name = item.name;
 		this.#bySelf.set(item.id, work);
 		this.#d.log.info('team work started', {run: run.record.id, work: item.name, role: work.role, provider: by.model.provider, depth: work.depth, tools: work.tools.length});
@@ -660,7 +725,8 @@ export class Runs {
 		if (another) {
 			this.#d.log.info('team work goes to another model', {run: run.record.id, work: work.record.name, from: work.model, to: modelName(another.model), why: r.status});
 			if (work.item) {
-				work.before += work.item.tokens;
+				work.before = took(work);
+				work.passed = true;
 				this.#bySelf.delete(work.item.id);
 			}
 			const folder = r.folder ?? o.folder;
@@ -680,8 +746,9 @@ export class Runs {
 		const {run, giver, record} = work;
 		record.status = result.outcome;
 		record.text = result.text.slice(0, TEXT_KEPT);
-		record.tokens = spent(work);
+		this.#took(work);
 		if (result.outcome === 'needs') {
+			work.asked++;
 			work.question = result.text;
 			if (giver) giver.nudged = false;
 		} else delete work.question;
@@ -729,8 +796,11 @@ export class Runs {
 		await work.item?.accept();
 		for (const w of [work, ...under(work)]) {
 			w.over = true;
-			w.record.accepted = true;
-			w.record.tokens = spent(w);
+			if (!w.stopped) {
+				w.record.accepted = true;
+				this.#took(w);
+				this.#stat(w);
+			}
 			if (w.item) this.#bySelf.delete(w.item.id);
 		}
 	}
@@ -740,9 +810,10 @@ export class Runs {
 		work.over = work.stopped = true;
 		delete work.question;
 		if (work.record.status === 'working') work.record.status = status;
-		work.record.tokens = spent(work);
 		if (work.item) this.#bySelf.delete(work.item.id);
 		await Promise.all(work.children.map(c => this.#stopWork(c)));
+		this.#took(work);
+		this.#stat(work);
 		await work.item?.stop().catch((err: unknown) => this.#d.log.warn('team work did not stop', {run: work.run.record.id, work: work.record.name, err}));
 	}
 

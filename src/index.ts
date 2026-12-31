@@ -8,6 +8,7 @@ import {noopLog} from './deps/host.js';
 import {loadScripts} from './deps/monitor.js';
 import type {Known} from './fit.js';
 import {Runs} from './runs.js';
+import {createStats} from './stats.js';
 import {createStore} from './store.js';
 
 /** Every provider that is installed now, told apart only by what it can do. */
@@ -46,19 +47,21 @@ const waitingOf = (runs: Runs): Waiting[] =>
 const plugin: ModulePlugin = host => {
 	const log = host.log ?? noopLog;
 	const store = createStore(host.dataDir, log);
+	const stats = createStats(path.join(host.dataDir, 'stats'), log);
 	const projectDir = host.build?.root?.path ?? process.cwd();
 	// The line must know which chat it comes from: a leader gives only its own work.
 	bindToChat('team');
 	const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 	const guides = createGuides(path.join(host.dataDir, 'guides'), path.join(root, 'guides'));
 	const {events} = host;
-	const runs = new Runs({store, known, guides, changed: () => ioChanged(events), scripts: () => loadScripts({dataDir: host.dataDir, projectDir, log}), log});
+	const runs = new Runs({store, stats, known, guides, changed: () => ioChanged(events), scripts: () => loadScripts({dataDir: host.dataDir, projectDir, log}), log});
 	const offer = events && offerWaiting(events, () => waitingOf(runs));
 	host.onDispose?.(async () => {
 		offer?.();
 		await runs.close();
+		await stats.flushed();
 	});
-	return [createTeamCommand({store, runs, guides, known, place: ctx => workFrom(ctx), examplesDir: path.join(root, 'examples'), log})];
+	return [createTeamCommand({store, runs, stats, guides, known, place: ctx => workFrom(ctx), examplesDir: path.join(root, 'examples'), log})];
 };
 
 export default plugin;
