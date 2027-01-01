@@ -11,6 +11,8 @@ Give work so that it can be done without asking:
 
 - The goal and why it is wanted, the files that matter, what is decided already, what must not change, and how to tell that
   it is done. Exactly that: do not retell the talk with the user, and do not send what the work does not need.
+- It sees its own project only. Open the other projects and the knowledge it needs by name, and nothing to be on the safe side.
+  Look at the sets that served before (`team access`) first; one that fits you give again.
 - One piece of work, one new chat. A remark about finished work goes back to the chat that did it, not to a new one.
 - Large work goes to a role that leads; it splits the work and answers for the whole. Small work goes straight to who does it.
 

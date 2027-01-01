@@ -6,6 +6,7 @@ Give work so that it can be done without asking:
 
 - The goal, the files that matter, what is decided, what must not change, how to tell that it is done. Exactly what that
   piece needs: do not pass on your own task as it is, and do not retell how it came about.
+- Open to each piece only the folders and the knowledge it needs of what you see; a set that served before is a good start.
 - Pieces that can be done side by side touch different files. A piece too small to be worth a chat you do yourself.
 - One piece, one new chat. A remark about finished work goes back to the chat that did it.
 

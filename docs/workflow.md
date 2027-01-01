@@ -10,7 +10,7 @@ name its place. Names of workflows, models, roles, steps and checks are small le
 | `start` | The first step |
 | `models` | `{<name>: {provider, model?}}` |
 | `roles` | `{<name>: {about, instructions?, use?, tools?, gives?, agents?, guide?, tokens?}}` |
-| `steps` | `{<name>: {role, task, tools?, project?, checks?, next?}}`, or `run`, `ask` or `all` in place of `role` |
+| `steps` | `{<name>: {role, task, tools?, project?, read?, know?, checks?, next?}}`, or `run`, `ask` or `all` in place of `role` |
 | `checks` | `{<name>: {run}}`, `{role, ask}` or `{ask}` |
 | `limits` | `{depth, live, tokens, minutes, retries, steps}`, each optional |
 
@@ -28,6 +28,26 @@ limits for all teams and your limits for that provider. A tool it does not get h
 that only writes text can do work with `"tools": []`, and cannot lead.
 
 `team fit <role> --in <workflow>` shows the choice, what is missing and why, and which other role has it.
+
+## What the work sees
+
+Work sees its own project. Other projects, and all knowledge (the folders of yena's hub, the docs of its own project too), are
+closed until whoever gives the work opens them by name:
+
+| Where | How |
+|---|---|
+| `team give` | `--read shop,lib/docs` for projects or folders in them, `--know projects/app,guides` for knowledge |
+| A step | `"read": ["shop"]`, `"know": ["projects/app"]`. Its checks see the same |
+| `team run` | `--read`, `--know`: for every step of the run |
+| Later | `team open s1 --know guides`, when the work has ended its turn, and then `team answer s1 "…"` |
+
+Nobody opens more than they see themselves, and work that lacks something says so in its report.
+
+**Sets that served.** `team access [role] [--find <words>]` lists what can be opened, and the sets of tools, folders and
+knowledge that earlier work was accepted with: how often, how often at once, for what. `team give … --like <set>` gives the same
+again; other options add to it, `--tools` replaces its tools. A set gives no rights: each time the role, your limits and what the
+giver has are checked anew. One who leads sees the sets of their own project only. The last 1000 pieces of work are kept in
+`<data>/runs/access.json`, with their titles and folders, no other texts; it is not exported.
 
 ## Agents of the model's own
 
@@ -65,7 +85,7 @@ While it runs, the panel over the conversation shows it, and `team read r1` says
 | By those who lead | The share of the tokens that went into leading |
 | Questions | How many were asked, and how many of them the user answered |
 
-That nobody made a remark does not prove that the work is right, and a few pieces do not compare models: below 5 it says so. Numbers and names are kept for 13 months in `<data>/stats`, no texts. Subchats that no team gave are only in `usage show --by work`.
+That nobody made a remark does not prove that the work is right, and a few pieces do not compare models: below 5 it says so. Numbers and names are kept for 13 months in `<data>/stats`, no texts (titles are only with the sets of `team access`). Subchats that no team gave are only in `usage show --by work`.
 
 ## The result of a step
 

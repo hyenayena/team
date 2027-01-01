@@ -39,6 +39,8 @@ draft, tries it, and shows you the change before it saves.
 
 - Each step works in a chat of its own, a subchat of yours. Their questions and permissions come to your chat.
 - A role with `gives` leads: it gives parts of its work to other roles, on as many levels as your limits allow.
+- Work sees its own project only. Whoever gives it opens other projects and knowledge by name (`--read`, `--know`);
+  `team access` lists the sets that served before, to give again with `--like`. [More](docs/workflow.md#what-the-work-sees)
 - Reports go one level up and are short. `team read <run> <work>` has the whole text.
 - `--files` sends files along (ids of the `files` module) to the steps that get the request. What a chat draws comes back the
   same way: its report names the ids.
@@ -54,6 +56,6 @@ draft, tries it, and shows you the change before it saves.
 ## What asks you first
 
 An assistant's `save`, `back`, `remove`, `run`, `resume` and `limits set` show you what they would do and wait for your yes. A
-chat that does work of a run cannot change workflows or limits, start runs, or give more tools than it has.
+chat that does work of a run cannot change workflows or limits, start runs, or give more tools, folders or knowledge than it has.
 
 Chats of a run keep the permission mode of yours, so what asks you there asks you here too.

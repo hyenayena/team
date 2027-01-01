@@ -28,8 +28,8 @@ export type RoleLine = {name: string; about: string};
 /** The commands of who gives work. */
 export const leadCommands = (roles: readonly RoleLine[], advisor: boolean): string => `Commands of yena's console:
 team fit <role> [--tools <a,b>]: which model would do it, with which tools
-team give <role> "<title>" "<task>" [--tools <a,b>]${advisor ? ' [--project <name>]' : ' [--here]'}: a new chat does it; it sees nothing of this one, so the task says all it needs${advisor ? '' : '. One that writes gets a worktree of its own, which starts from what you have committed'}
-team answer <work> "<text>" [--by "<what settles it>"]: answers its question, or sends a remark about its work, also to work further below and to work that ended
+team give <role> "<title>" "<task>" [--tools <a,b>]${advisor ? ' [--project <name>]' : ' [--here]'} [--read <a,b>] [--know <a,b>] [--like <set>]: a new chat does it; it sees nothing of this one, so the task says all it needs${advisor ? '' : '. One that writes gets a worktree of its own, which starts from what you have committed'}
+--read, --know: it sees its own project only. Other projects (shop, shop/docs) and all knowledge (folders of yena's hub, like projects/app) are closed until you open what the task needs, by name\nteam access [role] [--find <words>]: what you can open, and the sets of tools, folders and knowledge that earlier work went well with. Look here first; --like <set> gives the same again\nteam open <work> [--read <a,b>] [--know <a,b>]: opens more to work that asked for it; then answer it\nteam answer <work> "<text>" [--by "<what settles it>"]: answers its question, or sends a remark about its work, also to work further below and to work that ended
 team accept <work>: ${advisor ? 'the work is good; its chat and those of all its people close' : 'notes that the result is good; its chat stays for remarks until the work is accepted at the top'}
 team stop <work>, team read ${advisor ? '<run> [work]' : '<run> <work>'}, team journal
 The roles: ${roles.map(r => `${r.name} (${r.about})`).join('; ')}.

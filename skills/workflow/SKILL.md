@@ -26,7 +26,8 @@ The parts:
 - `gives` of the workflow itself: roles the user's chat gives work to (`team lead`). Such a workflow needs no steps.
 - `steps`: exactly one of `role` with `task`, `run` (a script), `ask` (a question to the user), `all` (steps at once).
   `{{input}}` is the request, `{{step}}` the result of a step. `"project": true` works in the worktree of the run; `run` and
-  scripts of checks need such a step before them.
+  scripts of checks need such a step before them. The step sees its project only; `"read": ["shop/docs"]` opens other projects or
+  folders in them, `"know": ["projects/app"]` folders of the hub (`team access` lists what there is).
 - `checks` of a step: a script (`run`), another role (`role`, `ask`) or the user (`ask`). Failed: the work goes back with the
   reason, `limits.retries` times at most.
 - `next`: a step, or rules, the first that fits: `[{"when": "done", "has": "go", "to": "code"}, {"when": "any", "to": "fail"}]`.
