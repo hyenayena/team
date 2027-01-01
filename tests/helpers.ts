@@ -3,11 +3,13 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import type {CommandContext} from '../../../src/api.js';
 import {createTeamCommand} from '../src/commands.js';
-import type {WorkItem, WorkPlace, WorkReport, WorkRequest} from '../src/deps/chat.js';
+import {createGuides} from '../src/guides.js';
+import type {WorkItem, WorkPlace, WorkReport, WorkRequest, WorkTook} from '../src/deps/chat.js';
 import {noopLog} from '../src/deps/host.js';
 import type {RunScript} from '../src/deps/monitor.js';
 import type {Known} from '../src/fit.js';
 import {Runs} from '../src/runs.js';
+import {createStats} from '../src/stats.js';
 import {createStore} from '../src/store.js';
 import type {Workflow} from '../src/workflow.js';
 
@@ -25,7 +27,7 @@ export async function until(check: () => boolean, ms = 3000): Promise<void> {
 	}
 }
 
-export type Chat = {id: string; name: string; req: WorkRequest; got: string[]; tokens: number; stopped: boolean; place: WorkPlace; says(text: string, status?: string): void};
+export type Chat = {id: string; name: string; req: WorkRequest; got: string[]; tokens: number; agentTokens: number; ms: WorkTook['ms']; stopped: boolean; accepted: number; marks: string[]; place: WorkPlace; says(text: string, status?: string, open?: true): void};
 type Report = Parameters<WorkPlace['report']>[0];
 
 /** The user's chat with chats of models that say what the test tells them. */
@@ -39,6 +41,7 @@ export function setup(o: {scripts?: RunScript; known?: Known[]; provider?: strin
 	const placeOf = (self: string | undefined, name: string): WorkPlace => {
 		let count = 0;
 		return {
+			chat: 'main',
 			self,
 			assistant: true,
 			get asked() {
@@ -58,9 +61,13 @@ export function setup(o: {scripts?: RunScript; known?: Known[]; provider?: strin
 					req,
 					got: [],
 					tokens: 0,
+					agentTokens: 0,
+					ms: {work: 0, people: 0, answer: 0, queue: 0},
 					stopped: false,
+					accepted: 0,
+					marks: [],
 					place: placeOf(`id-${me}`, me),
-					says: (text, status = 'done') => req.onReport?.({status, text, tokens: chat.tokens, ...(folder && {folder})} satisfies WorkReport),
+					says: (text, status = 'done', open) => req.onReport?.({status, text, ...(open && {open}), tokens: chat.tokens, ...(folder && {folder})} satisfies WorkReport),
 				};
 				chats.push(chat);
 				return {
@@ -69,9 +76,14 @@ export function setup(o: {scripts?: RunScript; known?: Known[]; provider?: strin
 					get tokens() {
 						return chat.tokens;
 					},
+					get took() {
+						return {tokens: chat.tokens, agentTokens: chat.agentTokens, ms: {...chat.ms}};
+					},
 					folder,
 					followUps: state.followUps,
 					send: text => void chat.got.push(text),
+					mark: m => void chat.marks.push(m),
+					accept: async () => void chat.accepted++,
 					stop: async () => void (chat.stopped = true),
 				};
 			},
@@ -81,18 +93,22 @@ export function setup(o: {scripts?: RunScript; known?: Known[]; provider?: strin
 	};
 	const place = placeOf(undefined, '');
 	const store = createStore(dir, noopLog);
-	const runs = new Runs({store, known: () => o.known ?? known, scripts: async () => o.scripts, log: noopLog, now: () => state.now, watchMs: 5});
-	const command = createTeamCommand({store, runs, known: () => o.known ?? known, place: ctx => (ctx as {place?: WorkPlace}).place ?? place, examplesDir: path.join(import.meta.dirname, '..', 'examples'), log: noopLog});
+	const stats = createStats(path.join(dir, 'stats'), noopLog);
+	const root = path.join(import.meta.dirname, '..');
+	const guides = createGuides(path.join(dir, 'guides'), path.join(root, 'guides'));
+	const runs = new Runs({store, stats, guides, known: () => o.known ?? known, scripts: async () => o.scripts, log: noopLog, now: () => state.now, watchMs: 5});
+	const command = createTeamCommand({store, runs, stats, now: () => state.now, guides, known: () => o.known ?? known, place: ctx => (ctx as {place?: WorkPlace}).place ?? place, examplesDir: path.join(import.meta.dirname, '..', 'examples'), log: noopLog});
 	const run = async (args: string[], from?: WorkPlace, user = false): Promise<string> => {
 		const out: string[] = [];
 		const ctx = {print: (t: string) => void out.push(t), clear: () => undefined, exit: () => undefined, place: from, ...(!user && {caller: 'yena', confirm: async (q: string) => (asked.push(q), state.yes)})} as unknown as CommandContext;
 		await command.run(args, ctx);
 		return out.join('\n');
 	};
-	return {dir, refuses, chats, reports, asked, state, place, store, runs, run, command, done: async () => {
+	return {dir, guides, stats, refuses, chats, reports, asked, state, place, store, runs, run, command, done: async () => {
 		await runs.close();
 		// After what is being written.
 		await store.run('r1');
+		await stats.flushed();
 		rmSync(dir, {recursive: true, force: true});
 	}};
 }

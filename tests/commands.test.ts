@@ -9,7 +9,7 @@ test('a draft is made, tried and saved; the user sees the change, and a no chang
 	const t = setup();
 	try {
 		await t.run(['example', 'research', 'ask']);
-		assert.match(await t.run(['try', 'ask']), /look: at once: for, against[^]*writer: one, tools: none[^]*Limits: 3 levels/);
+		assert.match(await t.run(['try', 'ask']), /look: at once: for, against[^]*writer: one, tools: none[^]*Limits: 50 steps/);
 		t.state.yes = false;
 		await assert.rejects(t.run(['save', 'ask']), /did not agree/);
 		assert.deepEqual(await t.store.list(), []);
@@ -88,7 +88,7 @@ test('the helper is any model with tools, gets only this command, and knows the 
 test('limits that cannot be read stop teams instead of widening them', async () => {
 	const t = setup();
 	try {
-		await assert.rejects(t.run(['limits', 'set', 'depth', '99']), /from 1 to 6/);
+		await assert.rejects(t.run(['limits', 'set', 'depth', '99']), /from 1 to 16/);
 		await t.run(['limits', 'set', 'tools', '["read"]']);
 		assert.match(await t.run(['limits']), /"tools": \[\s*"read"\s*\]/);
 		const {writeFileSync} = await import('node:fs');

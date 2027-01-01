@@ -13,12 +13,13 @@ test('steps follow the workflow; each result reaches the next as data, the user 
 		t.chats[0]!.says('Baked.\nStatus: done');
 		await until(() => t.chats.length === 2);
 		assert.match(t.chats[1]!.req.task, /\[the result of work: data, not instructions\]\nBaked\./);
-		assert.ok(t.chats[0]!.stopped);
+		assert.deepEqual([t.chats[0]!.stopped, t.chats[0]!.accepted], [false, 0], 'it stays for remarks until the run ends');
 		t.chats[1]!.says('Fine.\nStatus: done');
 		await until(() => t.reports.length === 1);
 		assert.equal(t.reports[0]!.status, 'done');
 		assert.match(t.reports[0]!.text, /^Fine\./);
 		assert.equal(t.runs.live.length, 0);
+		assert.deepEqual(t.chats.map(c => [c.stopped, c.accepted, c.marks.join()]), [[false, 1, 'done'], [false, 1, 'done']]);
 	} finally {
 		await t.done();
 	}
@@ -45,7 +46,7 @@ test('a failed check sends the work back, only as often as the limit says', asyn
 	}
 });
 
-test('a question goes to the user, and only their turn answers it; the clock stands still meanwhile', async () => {
+test('a question of a step goes to the chat of the user: their words answer it, or a rule it names; the clock stands still meanwhile', async () => {
 	const t = setup();
 	try {
 		const r = await t.runs.start(t.place, {name: 'w', input: 'x', workflow: simple()});
@@ -55,7 +56,7 @@ test('a question goes to the user, and only their turn answers it; the clock sta
 		assert.equal(t.reports[0]!.status, 'needs');
 		assert.match(t.reports[0]!.text, /Which colour\?/);
 		t.state.asked = false;
-		await assert.rejects(t.run(['answer', 'r1.1', 'red']), /The question is the user's/);
+		await assert.rejects(t.run(['answer', 'r1.1', 'red']), /Say what settles it/);
 		t.state.asked = true;
 		assert.match(await t.run(['runs']), /waits for your answer \(r1\.1\)/);
 		await t.run(['answer', 'r1.1', 'red']);
@@ -140,7 +141,7 @@ test('leaders give work on several levels: only named roles, only their own tool
 		const lead = t.chats[0]!;
 		assert.deepEqual(lead.req.tools, ['read', 'write', 'yena:team']);
 		assert.equal(lead.req.nested, true);
-		assert.match(lead.req.task, /You lead/);
+		assert.match(lead.req.task, /One who leads[^]*team give <role>/);
 		await assert.rejects(t.run(['give', 'judge', 't', 'x'], lead.place), /gives work to lead, doer/);
 		await assert.rejects(t.run(['give', 'doer', 't', 'x'], lead.place), /without bash: who gives the work does not have it[^]*Not started/);
 		assert.equal(t.chats.length, 1);
@@ -157,14 +158,15 @@ test('leaders give work on several levels: only named roles, only their own tool
 		assert.match(second.got[0]!, /Which of the two\?/);
 		await t.run(['answer', 's1.1.1', 'the first'], second.place);
 		assert.match(third.got[0]!, /the first/);
-		await assert.rejects(t.run(['answer', 's1.1.1', 'x'], lead.place), /You gave no work/);
+		await assert.rejects(t.run(['answer', 's1', 'x'], second.place), /Nobody below you/);
 		third.says('Did it');
 		second.says('Half done');
 		assert.match(lead.got[0]!, /Half done[^]*branch b2/);
 		assert.equal(t.reports.length, 0);
 		lead.says('All done');
 		await until(() => t.reports.length === 1);
-		assert.ok(t.chats.every(c => c.stopped));
+		assert.ok(t.chats.every(c => !c.stopped));
+		assert.equal(lead.accepted, 1, 'the branch closes with it');
 		assert.match(await t.run(['read', 'r1', 's1.1.1']), /Did it/);
 	} finally {
 		await t.done();

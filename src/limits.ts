@@ -2,8 +2,10 @@ import {isToolName, meetScopes, type ToolScope} from './deps/chat.js';
 import {isName, isRec, LIMIT_RANGE, limitProblems, own, type Model, type RunLimits, type Workflow} from './workflow.js';
 
 /** What the user lets a team do, whatever a workflow or a model asks for. */
-export type Limits = Required<Omit<RunLimits, 'tokens'>> & {
-	tokens?: number;
+export type Limits = RunLimits & {
+	/** These two only end a loop that would never end by itself. */
+	retries: number;
+	steps: number;
 	/** The most any chat of a team gets. */
 	tools: string[];
 	/** Less than that for the models of one provider. */
@@ -12,7 +14,7 @@ export type Limits = Required<Omit<RunLimits, 'tokens'>> & {
 	helper?: Model;
 };
 
-export const DEFAULTS: Limits = {depth: 3, live: 6, minutes: 120, retries: 2, steps: 50, tools: ['read', 'write', 'bash', 'web', 'yena'], providers: {}};
+export const DEFAULTS: Limits = {retries: 2, steps: 50, tools: ['read', 'write', 'bash', 'web', 'yena'], providers: {}};
 
 export function limitsProblems(v: unknown): string[] {
 	if (!isRec(v)) return ['limits: must be an object'];

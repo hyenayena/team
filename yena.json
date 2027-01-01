@@ -1,6 +1,6 @@
 {
 	"name": "team",
-	"version": "0.1.1",
+	"version": "0.3.0",
 	"category": "integration",
 	"description": "Models that work as a team: roles, steps, checks and limits you describe yourself, on several levels",
 	"deviations": {
@@ -17,7 +17,7 @@
 		},
 		"chat": {
 			"source": "chat",
-			"version": "^0.7.67"
+			"version": "^0.7.74"
 		},
 		"monitor": {
 			"source": "monitor",

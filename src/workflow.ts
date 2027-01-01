@@ -16,6 +16,10 @@ export type Role = {
 	tools?: string[];
 	/** The roles it may give work to: it leads. */
 	gives?: string[];
+	/** Agents of the model's own that it may call, by name; none: it calls nobody. */
+	agents?: string[];
+	/** A file of the user's guides that it gets besides the one for leaders or workers. */
+	guide?: string;
 	/** About how many tokens one piece of its work may take, the work it gives included. */
 	tokens?: number;
 };
@@ -46,10 +50,12 @@ export type RunLimits = {depth?: number; live?: number; tokens?: number; minutes
 
 export type Workflow = {
 	about: string;
-	start: string;
+	/** The roles the user's chat gives work to by itself (`team lead`). A workflow has these, or steps, or both. */
+	gives?: string[];
+	start?: string;
 	models?: Record<string, Model>;
 	roles: Record<string, Role>;
-	steps: Record<string, Step>;
+	steps?: Record<string, Step>;
 	checks?: Record<string, Check>;
 	limits?: RunLimits;
 };
@@ -64,10 +70,10 @@ const MANY = 64;
 
 /** The most a run may take, whatever the workflow says; the user's own limits are below them. */
 export const LIMIT_RANGE: Readonly<Record<keyof RunLimits, readonly [number, number]>> = {
-	depth: [1, 6],
-	live: [1, 6],
+	depth: [1, 16],
+	live: [1, 64],
 	tokens: [1000, 100_000_000],
-	minutes: [1, 24 * 60],
+	minutes: [1, 30 * 24 * 60],
 	retries: [0, 10],
 	steps: [1, 500],
 };
@@ -77,9 +83,9 @@ export const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== nu
 export const own = <T>(o: Readonly<Record<string, T>> | undefined, key: string): T | undefined => (o && Object.hasOwn(o, key) ? o[key] : undefined);
 
 const KEYS = {
-	workflow: ['about', 'start', 'models', 'roles', 'steps', 'checks', 'limits'],
+	workflow: ['about', 'gives', 'start', 'models', 'roles', 'steps', 'checks', 'limits'],
 	model: ['provider', 'model'],
-	role: ['about', 'instructions', 'use', 'tools', 'gives', 'tokens'],
+	role: ['about', 'instructions', 'use', 'tools', 'gives', 'agents', 'guide', 'tokens'],
 	step: ['role', 'task', 'tools', 'project', 'checks', 'run', 'ask', 'all', 'next'],
 	check: ['run', 'role', 'ask'],
 	rule: ['when', 'has', 'to'],
@@ -120,7 +126,7 @@ export function workflowProblems(v: unknown): string[] {
 	text('about', v['about'], true);
 	const models = table('models', false);
 	const roles = table('roles', false);
-	const steps = table('steps', true);
+	const steps = table('steps', v['gives'] === undefined);
 	const checks = table('checks', false);
 	const has = (list: [string, Rec][], name: unknown): boolean => list.some(([n]) => n === name);
 	const names = (at: string, x: unknown, list: [string, Rec][], what: string): void => {
@@ -129,6 +135,8 @@ export function workflowProblems(v: unknown): string[] {
 		for (const n of x) if (!has(list, n)) bad(at, `there is no ${what} ${JSON.stringify(n)?.slice(0, 40)}`);
 	};
 
+	names('gives', v['gives'], roles, 'role');
+	if (Array.isArray(v['gives']) && v['gives'].length === 0) bad('gives', 'is empty');
 	for (const [name, m] of models) {
 		const at = `models.${name}`;
 		known(at, m, KEYS.model);
@@ -143,6 +151,9 @@ export function workflowProblems(v: unknown): string[] {
 		names(`${at}.use`, r['use'], models, 'model');
 		tools(`${at}.tools`, r['tools']);
 		names(`${at}.gives`, r['gives'], roles, 'role');
+		const agents = r['agents'];
+		if (agents !== undefined && (!Array.isArray(agents) || !agents.every(a => typeof a === 'string' && /^[\w:.-]{1,64}$/.test(a)))) bad(`${at}.agents`, 'must be a list of names of agents');
+		if (r['guide'] !== undefined && !isName(r['guide'])) bad(`${at}.guide`, 'must be the name of a guide (team guides)');
 		if (r['tokens'] !== undefined) number(`${at}.tokens`, r['tokens'], LIMIT_RANGE.tokens);
 	}
 	for (const [name, c] of checks) {
@@ -197,7 +208,7 @@ export function workflowProblems(v: unknown): string[] {
 			});
 		} else if (next !== undefined) bad(`${at}.next`, 'must be the name of a step or a list of rules');
 	}
-	if (!has(steps, v['start'])) bad('start', 'must be the name of a step');
+	if ((steps.length > 0 || v['start'] !== undefined) && !has(steps, v['start'])) bad('start', 'must be the name of a step');
 	const limits = v['limits'];
 	if (limits !== undefined) out.push(...limitProblems('limits', limits));
 	for (const name of unreachable(v)) bad(`steps.${name}`, 'no step leads here');
