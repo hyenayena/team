@@ -9,8 +9,10 @@ commands: team
 A workflow says which roles work, in which order, with which tools, and who checks. It is the user's; this skill runs it.
 
 - `team list`: their workflows. `team try <workflow>` tells who would do what, without starting anything.
-- `team run <workflow> "<request>" [--project <name>] [--files f1,f2]`: the user confirms, then it works by itself. The request is all the
+- `team run <workflow> "<request>" [--project <name>] [--read <a,b>] [--know <a,b>] [--files f1,f2]`: the user confirms, then it works by itself. The request is all the
   chats of the run get: put in what matters from this chat. End your turn after it; do not poll.
+  The chats see the run's project only: open other projects (`--read`) and knowledge of the hub (`--know projects/app`) that
+  the request needs. `team access` lists both, and the sets that earlier work went well with.
 - `team lead <workflow> [--project <name>]`: this chat gives the work itself, to the roles the workflow names (`gives`). It
   prints how to do that; follow it. Use it when the user wants you to lead others and stay free for them.
 - One report comes when the run ends, as `[yena report | team r1 | …`. Tell the user the outcome in a few lines. A report

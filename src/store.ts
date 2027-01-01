@@ -9,7 +9,7 @@ import {isName, isRec, workflowProblems, type Outcome, type Workflow} from './wo
 export type StepRecord = {outcome: Outcome; text: string; times: number};
 export type WorkRecord = {name: string; role: string; title: string; model: string; status: string; tokens: number; /** Itself, without the work it gave. */ took?: WorkTook; text: string; /** By the user's chat, or by the checks of its run. */ accepted?: true};
 /** What was decided below the user, by whom and on what ground. */
-export type JournalEntry = {at: number; kind: 'answer' | 'remark' | 'accepted'; by: string; work: string; role: string; question?: string; text: string; ground?: string};
+export type JournalEntry = {at: number; kind: 'answer' | 'remark' | 'accepted' | 'opened'; by: string; work: string; role: string; question?: string; text: string; ground?: string};
 export type RunState = 'working' | 'waiting' | 'done' | 'failed' | 'stopped';
 export type Folder = {project: string; dir: string; branch?: string; write: readonly string[]};
 
@@ -22,6 +22,9 @@ export type RunRecord = {
 	/** Ids of files that go with the request. */
 	files?: readonly string[];
 	project?: string;
+	/** Opened to every chat of a run with steps. */
+	read?: readonly string[];
+	know?: readonly string[];
 	folder?: Folder;
 	/** The step it is at, or how it ended; `lead`: the user's chat gives the work itself. */
 	at: string;

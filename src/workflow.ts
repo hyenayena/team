@@ -35,6 +35,9 @@ export type Step = {
 	tools?: string[];
 	/** The work goes on in a worktree of the run's project. */
 	project?: boolean;
+	/** Projects, or folders in them, and folders of knowledge in the hub that it sees besides the run's project. */
+	read?: string[];
+	know?: string[];
 	checks?: string[];
 	run?: string;
 	ask?: string;
@@ -86,7 +89,7 @@ const KEYS = {
 	workflow: ['about', 'gives', 'start', 'models', 'roles', 'steps', 'checks', 'limits'],
 	model: ['provider', 'model'],
 	role: ['about', 'instructions', 'use', 'tools', 'gives', 'agents', 'guide', 'tokens'],
-	step: ['role', 'task', 'tools', 'project', 'checks', 'run', 'ask', 'all', 'next'],
+	step: ['role', 'task', 'tools', 'project', 'read', 'know', 'checks', 'run', 'ask', 'all', 'next'],
 	check: ['run', 'role', 'ask'],
 	rule: ['when', 'has', 'to'],
 };
@@ -175,11 +178,15 @@ export function workflowProblems(v: unknown): string[] {
 			if (!has(roles, s['role'])) bad(`${at}.role`, `there is no role ${JSON.stringify(s['role']).slice(0, 40)}`);
 			text(`${at}.task`, s['task'], true);
 		} else {
-			for (const k of ['task', 'tools']) if (s[k] !== undefined) bad(`${at}.${k}`, 'only a step with a role has it');
+			for (const k of ['task', 'tools', 'read', 'know']) if (s[k] !== undefined) bad(`${at}.${k}`, 'only a step with a role has it');
 		}
 		text(`${at}.run`, s['run'], false);
 		text(`${at}.ask`, s['ask'], false);
 		tools(`${at}.tools`, s['tools']);
+		for (const k of ['read', 'know']) {
+			const x = s[k];
+			if (x !== undefined && (!Array.isArray(x) || x.length > 50 || !x.every(n => typeof n === 'string' && n.trim() !== '' && n.length <= 300))) bad(`${at}.${k}`, 'must be a list of folders, 50 at most');
+		}
 		if (s['project'] !== undefined && typeof s['project'] !== 'boolean') bad(`${at}.project`, 'must be true or false');
 		names(`${at}.checks`, s['checks'], checks, 'check');
 		names(`${at}.all`, s['all'], steps, 'step');

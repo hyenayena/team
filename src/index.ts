@@ -1,6 +1,7 @@
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import type {ModulePlugin} from '../../../src/api.js';
+import {createAccessLog} from './access.js';
 import {createGuides} from './guides.js';
 import {createTeamCommand} from './commands.js';
 import {bindToChat, chatProvider, chatProviders, ioChanged, offerWaiting, workFrom, type PermissionDecision, type Waiting} from './deps/chat.js';
@@ -15,7 +16,7 @@ import {createStore} from './store.js';
 const known = (): Known[] =>
 	chatProviders().flatMap(({id}): Known[] => {
 		const p = chatProvider(id);
-		return p ? [{id, tools: p.abilities?.tools !== false, workspaces: p.workspaces === true, valid: model => p.validModel(model)}] : [];
+		return p ? [{id, tools: p.abilities?.tools !== false, workspaces: p.workspaces === true && p.closesReads === true, valid: model => p.validModel(model)}] : [];
 	});
 
 const said = (d: PermissionDecision): string | undefined => {
@@ -48,20 +49,23 @@ const plugin: ModulePlugin = host => {
 	const log = host.log ?? noopLog;
 	const store = createStore(host.dataDir, log);
 	const stats = createStats(path.join(host.dataDir, 'stats'), log);
+	// It holds titles of work: in this folder the rules keep it out of exports.
+	const access = createAccessLog(path.join(host.dataDir, 'runs', 'access.json'), log);
 	const projectDir = host.build?.root?.path ?? process.cwd();
 	// The line must know which chat it comes from: a leader gives only its own work.
 	bindToChat('team');
 	const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 	const guides = createGuides(path.join(host.dataDir, 'guides'), path.join(root, 'guides'));
 	const {events} = host;
-	const runs = new Runs({store, stats, known, guides, changed: () => ioChanged(events), scripts: () => loadScripts({dataDir: host.dataDir, projectDir, log}), log});
+	const runs = new Runs({store, stats, access, known, guides, changed: () => ioChanged(events), scripts: () => loadScripts({dataDir: host.dataDir, projectDir, log}), log});
 	const offer = events && offerWaiting(events, () => waitingOf(runs));
 	host.onDispose?.(async () => {
 		offer?.();
 		await runs.close();
 		await stats.flushed();
+		await access.flushed();
 	});
-	return [createTeamCommand({store, runs, stats, guides, known, place: ctx => workFrom(ctx), examplesDir: path.join(root, 'examples'), log})];
+	return [createTeamCommand({store, runs, stats, access, guides, known, place: ctx => workFrom(ctx), examplesDir: path.join(root, 'examples'), log})];
 };
 
 export default plugin;

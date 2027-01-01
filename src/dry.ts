@@ -38,6 +38,8 @@ export function dryRun(workflow: Workflow, user: Limits, known: readonly Known[]
 		lines.push(`${deep}${name}: ${kind}`);
 		if (step.role !== undefined) {
 			lines.push(...who(step.role, step.tools));
+			const sees = [...(step.read ?? []), ...(step.know ?? [])];
+			if (sees.length > 0) lines.push(`    sees ${sees.join(', ')}`);
 			for (const g of own(workflow.roles, step.role)?.gives ?? []) lines.push(`    may give work to ${g}`);
 		}
 		for (const c of step.checks ?? []) {
